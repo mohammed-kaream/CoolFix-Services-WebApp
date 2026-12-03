@@ -22,6 +22,21 @@ Composer, Node.js or MySQL installation needed.
 >
 > You can also open the public pages directly (e.g. `/index`), click **"Continue as guest"** on the login page, or register a new account.
 
+## 🌐 Production URL
+
+The project was deployed to a cloud Linux server (Killercoda Ubuntu 24.04 playground) with Docker Compose:
+
+| | |
+|---|---|
+| **Production URL** | https://e482c5c244cba395-1-8000.spca.r.killercoda.com |
+| **Health check** | https://e482c5c244cba395-1-8000.spca.r.killercoda.com/health |
+| **Server public IP** | `74.220.31.51` (app published on port `8000`) |
+| **Deployed on** | 3 December 2026 |
+
+> ⚠️ The free Killercoda plan keeps a server alive for **60 minutes**, so this URL only worked during the
+> deployment session. The screenshots in [`docs/screenshots/vps/`](docs/screenshots/vps/) prove the live
+> deployment, and the [VPS deployment guide](#deploy-to-production-vps) below reproduces it on any server in about 10 minutes.
+
 ---
 
 ## Features
@@ -176,6 +191,77 @@ No `.env` file is needed to run with Docker — all values are passed as environ
 5. **Register** a new account at http://localhost:8000/register and edit it from the profile page.
 6. **Contact form** — submit a message on `/contact`; it is saved and shown on the confirmation page.
 
+## Deploy to Production (VPS)
+
+These steps deploy the app on any fresh **Ubuntu 22.04 / 24.04** server (VPS, cloud VM or browser-based
+Linux playground). They were tested on a Killercoda Ubuntu 24.04 server (2 GB RAM).
+
+### 1. Open the server terminal
+
+- **SSH** (most VPS providers): `ssh root@<SERVER_IP>`
+- **Browser terminal** (Killercoda, iximiuz Labs, …): open the Ubuntu playground; you are already `root`.
+
+### 2. Check Git and Docker, install what is missing
+
+```bash
+git --version
+docker --version
+docker compose version
+```
+
+If a tool is missing, install it:
+
+```bash
+apt-get update
+apt-get install -y git                                   # Git
+apt-get install -y docker.io docker-compose-v2 docker-buildx   # Docker Engine + Compose v2 + Buildx
+systemctl enable --now docker                            # start Docker (skip on playgrounds where it already runs)
+```
+
+> On the Killercoda server, Git and Docker were already installed, but the **Compose v2 plugin was
+> missing** (`docker: unknown command: docker compose`), so only `docker-compose-v2` had to be installed.
+
+### 3. Clone the repository
+
+```bash
+git clone https://github.com/mohammed-kaream/CoolFix-Services-WebApp.git
+cd CoolFix-Services-WebApp
+```
+
+### 4. Build and run the containers
+
+```bash
+docker compose up -d --build
+```
+
+The first build takes about **5 minutes** (Node assets, Composer packages, PHP extensions).
+The `db` container must be `Healthy` before the `app` container starts.
+
+### 5. Verify the deployment
+
+```bash
+docker compose ps                        # both containers: Up (healthy)
+curl http://localhost:8000/health        # {"status":"ok","database":"ok",...}
+```
+
+Then open **`http://<SERVER_IP>:8000`** in a browser.
+
+| Provider type | How to reach port 8000 from the internet |
+|---|---|
+| Normal VPS (AWS, Oracle, DigitalOcean, …) | Allow inbound TCP **8000** in the firewall / security group, then open `http://<SERVER_IP>:8000` |
+| Killercoda | Menu **☰ → Traffic / Ports → 8000 → Access** (gives an HTTPS URL) |
+
+The app trusts the provider's reverse proxy (`trustProxies` in `bootstrap/app.php`), so CSS, JS and
+forms load correctly over HTTPS.
+
+### 6. Update or stop the deployment
+
+```bash
+git pull && docker compose up -d --build   # deploy a new version
+docker compose logs -f app                 # follow the logs
+docker compose down                        # stop and remove the containers (data volume is kept)
+```
+
 ## Troubleshooting
 
 | Problem | Cause | Fix |
@@ -206,6 +292,22 @@ Every push and pull request to `main` runs [`.github/workflows/docker-build.yml`
 
 More screenshots (commit history, pull request, CI run) are in [`docs/screenshots/`](docs/screenshots/).
 
+### Production deployment (VPS)
+
+| Git & Docker on the server | Cloning the repository |
+|---|---|
+| ![Git and Docker check](docs/screenshots/vps/01-vps-git-docker-check.png) | ![Git clone](docs/screenshots/vps/03-vps-git-clone.png) |
+
+| Docker build on the server | Running containers |
+|---|---|
+| ![Docker build](docs/screenshots/vps/04-vps-docker-build.png) | ![Containers running](docs/screenshots/vps/05-vps-container-running.png) |
+
+| Live site (production URL) | Live health check |
+|---|---|
+| ![Production login](docs/screenshots/vps/06-production-login.png) | ![Production health](docs/screenshots/vps/08-production-health.png) |
+
+All deployment screenshots are in [`docs/screenshots/vps/`](docs/screenshots/vps/).
+
 ## Technical Notes
 
 See [`docs/notes.md`](docs/notes.md) for the main Docker problem faced during this work and the key Git/GitHub lessons learned.
@@ -213,7 +315,8 @@ See [`docs/notes.md`](docs/notes.md) for the main Docker problem faced during th
 ## Author & Attribution
 
 Developed by **Mohammed Kareem Kohail** ([@mohammed-kaream](https://github.com/mohammed-kaream)) as an original project
-and containerised for *OS Lab – Assignment #2 (Docker & GitHub)*.
+containerised for *OS Lab – Assignment #2 (Docker & GitHub)*, and deployed to production for
+*OS Lab – Assignment #3 (Deploy to Production on VPS)*.
 Built on the open-source [Laravel](https://laravel.com) framework (MIT) with Laravel Breeze for authentication.
 
 ## License

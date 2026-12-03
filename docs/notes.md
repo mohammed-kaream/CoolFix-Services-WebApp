@@ -60,3 +60,42 @@ environment exposed a bug my local machine was hiding.
   and only got merged after the checks passed.
 - `.env` contains real API keys and passwords. Adding it to `.gitignore` *before* the first commit
   is essential — once a secret is pushed to GitHub it must be considered leaked, even if deleted later.
+
+## 3. Deploying to a VPS (Assignment #3): challenges and how I solved them
+
+**1. The recommended provider no longer existed.**
+The assignment recommended ClawCloud Run, but `run.claw.cloud` returned `DNS_PROBE_FINISHED_NXDOMAIN`.
+After searching, I found that ClawCloud Run stopped new sign-ups in April 2026 and shut down its free tier
+on 11 May 2026. The free tiers of the big cloud providers (Oracle, AWS, Google Cloud) all need a funded
+payment card for identity verification, and my virtual card had no balance. I deployed on **Killercoda**, a free
+Ubuntu 24.04 cloud server with a browser terminal and root access, which was also shared by the instructor
+as an alternative.
+**Lesson:** always have a plan B for infrastructure; a provider can disappear.
+
+**2. Docker Compose was missing on the server.**
+Git 2.43 and Docker 29.1 were already installed, but `docker compose version` failed with
+`docker: unknown command: docker compose`. The Docker Engine from Ubuntu's repository does not include the
+Compose v2 plugin, so I installed it with `apt-get install -y docker-compose-v2 docker-buildx`.
+After that the same command I used locally, `docker compose up -d --build`, worked without any change to the project.
+
+**3. Limited resources and slow internet.**
+The server had only 2 GB of RAM, and my own internet connection in Gaza is slow. Building the image
+**on the server** instead of uploading a ready image from my laptop meant that only small text commands went
+over my connection, while the server downloaded PHP, Node.js and MySQL from its own fast network.
+The multi-stage build kept memory use low, and the whole build plus MySQL start took about 6 minutes.
+
+**4. Reaching the app from the internet over HTTPS.**
+The playground does not expose ports directly. Its **Traffic / Ports** feature puts an HTTPS reverse proxy in
+front of port 8000. Behind a proxy, Laravel could generate `http://` links on an `https://` page, which
+browsers block (mixed content). Because the app already trusts proxies (`trustProxies(at: '*')`), Laravel read
+the `X-Forwarded-Proto` header and generated correct HTTPS URLs, so the styled pages, login and dashboard all
+worked on the production URL.
+
+**5. The server is temporary.**
+The free plan keeps a server for 60 minutes, so I prepared all commands in advance and verified everything in one
+session: `docker compose ps` (both containers `healthy`), `curl /health` (`"database":"ok"`), and the live
+site in the browser. I documented the exact steps in the README so the deployment can be repeated on any
+Ubuntu server in about 10 minutes.
+
+**What I learned:** Docker made the deployment almost identical to my local run. The only differences were
+server setup (installing Compose) and networking (ports and the proxy), not the application itself.
